@@ -1,0 +1,12 @@
+CPI Global Search
+Copyright (c) 2026 Shem Padilla. All rights reserved.
+
+Permission is granted to anyone to install and use this extension, free of charge, for personal and business purposes.
+
+Without written permission from the copyright holder you may not copy, modify, redistribute, sublicense or sell the extension or its source code, or publish works derived from it.
+
+Third-party components keep their own licenses. lib/jszip.min.js is JSZip, used under the MIT license (see lib/LICENSE-jszip.txt).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+This project is not affiliated with, endorsed by or sponsored by SAP SE. SAP and SAP Integration Suite are trademarks of SAP SE.
