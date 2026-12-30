@@ -24,6 +24,7 @@ Install the extension, reload the tenant tab, then:
 | 8 | Tools > Export packages and iFlows (.xlsx) | An Excel file with Packages and iFlows sheets that opens without a repair prompt |
 | 9 | Tools > Tier, pick a tier, export again | The chosen tier column is filled |
 | 10 | Tools > Clear index, then search | "The index is empty" message |
+| 11 | Tools > Show tutorial, step through it, then try Skip | Each step points at the right control, and it does not come back by itself |
 
 ## What to report
 Browser and version, the extension version, the full log (Tools > Save full log), which checklist step failed, and whether the tenant is trial or productive. Do not send the log if it contains names you do not want to share.
