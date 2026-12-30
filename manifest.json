@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CPI Global Search",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Search every iFlow, parameter, script and credential alias of your SAP Integration Suite tenant in one place. Everything stays in your browser.",
   "browser_specific_settings": {
     "gecko": {
@@ -15,6 +15,14 @@
     }
   },
   "permissions": [],
+  "action": {
+    "default_title": "CPI Global Search",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
   "content_scripts": [
     {
       "matches": [

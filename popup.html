@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CPI Global Search</title>
+<style>
+  body { width: 320px; margin: 0; padding: 14px 16px; background: #fff; color: #1d2d3e; font: 13px/1.5 Tahoma, "Segoe UI", Verdana, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 15px; color: #0b3a6f; }
+  p { margin: 0 0 10px; }
+  ol { margin: 0 0 10px; padding-left: 20px; }
+  li { margin-bottom: 5px; }
+  .btns { display: flex; gap: 8px; margin-bottom: 12px; }
+  .btns[hidden] { display: none; }
+  button { flex: 1; height: 32px; border: 1px solid #0854a0; border-radius: 3px; background: #fff; color: #0854a0; font: inherit; font-weight: bold; cursor: pointer; }
+  button.primary { background: #0854a0; color: #fff; }
+  button:focus-visible { outline: 2px solid #1d2d3e; outline-offset: 2px; }
+  .note { margin: 0; padding-top: 8px; border-top: 1px solid #d3deea; color: #5b6b7e; font-size: 12px; }
+</style>
+</head>
+<body>
+<header><img src="icons/icon-32.png" width="28" height="28" alt=""><h1>CPI Global Search</h1></header>
+<p id="msg" role="status">Checking this tab...</p>
+<div class="btns" id="actions" hidden>
+  <button class="primary" id="open">Open CPI Search</button>
+  <button id="tour">Show tutorial</button>
+</div>
+<ol>
+  <li>Open your SAP Integration Suite tenant.</li>
+  <li>Click <b>CPI Search</b> at the bottom right.</li>
+  <li>Choose <b>Tools</b>, then <b>Crawl this tenant</b>.</li>
+  <li>Type a value and press Enter.</li>
+</ol>
+<p class="note">Nothing leaves your browser. Works with Integration Suite on Cloud Foundry.</p>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -466,10 +466,21 @@
       .cell { white-space: nowrap; }
       #status { flex: 1; overflow: hidden; text-overflow: ellipsis; }
       @keyframes blink { 50% { opacity: 0; } }
-      .cur { animation: blink 1s steps(1) infinite; }`;
+      .cur { animation: blink 1s steps(1) infinite; }
+      #tourbox[hidden] { display: none; }
+      #tourring { position: absolute; z-index: 10; pointer-events: none; border: 2px solid var(--t-ac); border-radius: 3px; box-shadow: 0 0 0 2000px rgba(0,0,0,.5); transition: all .18s; }
+      #tourcard { position: absolute; z-index: 11; width: min(400px, calc(100% - 24px)); padding: 14px 16px; background: var(--t-bg); color: var(--t-fg); border: 2px solid var(--t-ac); box-shadow: 0 8px 28px rgba(0,0,0,.45); text-shadow: none; line-height: 1.55; font-size: 13px; }
+      #tourcard h2 { margin: 2px 0 6px; font-size: 15px; color: var(--t-fg); }
+      #tourcard p { margin: 0 0 8px; }
+      #tourcard .tag { display: inline-block; margin-right: 6px; }
+      #tourcard .btns { align-items: center; margin-top: 12px; }
+      #tourcard .btns .sp { flex: 1; }
+      #tourcard button:focus-visible { outline: 2px solid var(--t-fg); outline-offset: 2px; }
+      #tourcount { font-size: 11px; }
+      @media (prefers-reduced-motion: reduce) { #tourring { transition: none; } }`;
   // One CRT look, two phosphors. Colors: fg (text), dim (secondary), hi (emphasis), bg, rgb (for glows). No backslashes in the CSS.
   const crtSkin = (c) => `
-      :host { --fg: ${c.fg}; --dim: ${c.dim}; --hi: ${c.hi}; --bg: ${c.bg}; --rgb: ${c.rgb}; --mono: "SF Mono", Menlo, Monaco, "Lucida Console", "Courier New", monospace; }
+      :host { --fg: ${c.fg}; --dim: ${c.dim}; --hi: ${c.hi}; --bg: ${c.bg}; --rgb: ${c.rgb}; --t-bg: ${c.bg}; --t-fg: ${c.hi}; --t-ac: ${c.fg}; --mono: "SF Mono", Menlo, Monaco, "Lucida Console", "Courier New", monospace; }
       * { border-radius: 0; }
       #panel, #fab, button, input, select { font-family: var(--mono); font-size: 13px; color: var(--fg); }
       #panel, #fab { text-shadow: 0 0 2px rgba(var(--rgb), .5); }
@@ -552,7 +563,7 @@
   const THEMES = {
     win98: { label: "Windows 98", css: `
       :host { --ui: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, Geneva, Verdana, sans-serif; --mono: Fixedsys, "Lucida Console", Monaco, "Andale Mono", "Courier New", monospace;
-              --face: #c0c0c0; --hi: #fff; --light: #dfdfdf; --shadow: #808080; --dark: #404040; --navy: #000080; }
+              --face: #c0c0c0; --hi: #fff; --light: #dfdfdf; --shadow: #808080; --dark: #404040; --navy: #000080; --t-bg: #ffffe1; --t-fg: #000; --t-ac: #000080; }
       * { border-radius: 0; }
       #panel, #fab, button, input, select { font-family: var(--ui); font-size: 12px; color: #000; -webkit-font-smoothing: none; }
       ::selection { background: var(--navy); color: #fff; }
@@ -620,7 +631,7 @@
       .foot { gap: 3px; padding: 3px 3px 0; }` },
     sapgui: { label: "Classic blue", css: `
       :host { --ui: Tahoma, "Segoe UI", Verdana, sans-serif; --mono: "Lucida Console", "Courier New", Monaco, monospace;
-              --line: #a9b8ca; --ink: #1d2d3e; --muted: #5b6b7e; --blue: #0a6ed1; --navy: #0b3a6f; }
+              --line: #a9b8ca; --ink: #1d2d3e; --muted: #5b6b7e; --blue: #0a6ed1; --navy: #0b3a6f; --t-bg: #fff; --t-fg: #1d2d3e; --t-ac: #0a6ed1; }
       #panel, #fab, button, input, select { font-family: var(--ui); font-size: 12px; color: var(--ink); }
       ::selection { background: #3b78c4; color: #fff; }
       #fab { gap: 8px; height: 32px; padding: 0 18px; color: #fff; font-weight: bold; border: 1px solid #07509a; border-radius: 3px; background: linear-gradient(#3b95e8, #0a62b8); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
@@ -726,13 +737,14 @@
           <label>Package filter (regex)<input id="pkgfilter" placeholder="e.g. Finance|HR" /></label>
           <label class="check"><input id="skipco" type="checkbox" checked /> Skip configure-only packages</label>
         </div>
-        <div class="btns"><button class="btn sm primary" id="crawl">Crawl this tenant</button><button class="btn sm" id="stop">Stop</button><button class="btn sm" id="probe">Probe API</button><button class="btn sm" id="copy">Copy summary</button><button class="btn sm" id="save">Save full log</button><button class="btn sm" id="clear">Clear index</button></div>
+        <div class="btns"><button class="btn sm primary" id="crawl">Crawl this tenant</button><button class="btn sm" id="stop">Stop</button><button class="btn sm" id="probe">Probe API</button><button class="btn sm" id="copy">Copy summary</button><button class="btn sm" id="save">Save full log</button><button class="btn sm" id="clear">Clear index</button><button class="btn sm" id="tour">Show tutorial</button></div>
         <div class="btns"><button class="btn sm primary" id="exportx" title="Download the packages and iFlows of this tenant as an Excel file (Packages and iFlows sheets)">Export packages and iFlows (.xlsx)</button><label class="check"><input id="onlyperson" type="checkbox" /> Only packages created by a person</label><label>Tier <select id="tier"><option value="">Auto</option><option>DEV</option><option>QAS</option><option>UAT</option><option>PROD</option></select></label></div>
         <div id="log"></div>
       </div>
       <div id="facets"></div>
       <div id="out"><div class="empty"><div class="dos">C:\CPI\SEARCH&gt;<span class="cur">_</span></div><b>Search anything in this tenant.</b><br>Every hit is labelled: typed in the iFlow, parameter, script or security material.<br>Narrow by adapter, direction or tenant afterwards.</div></div>
       <div class="foot"><span class="cell" id="status"></span><span class="cell" id="stats"></span><span class="cell" id="timing"></span></div>
+      <div id="tourbox" hidden><div id="tourring"></div><div id="tourcard" role="dialog" aria-labelledby="tourtitle" aria-describedby="tourtext"><div id="tourcount"></div><div aria-live="polite"><h2 id="tourtitle"></h2><div id="tourtext"></div></div><div class="btns"><button class="btn sm" id="tourskip">Skip tutorial</button><span class="sp"></span><button class="btn sm" id="tourback">Back</button><button class="btn sm primary" id="tournext">Next</button></div></div></div>
     </div>`;
   document.body.appendChild(root);
   const $ = (id) => shadow.getElementById(id);
@@ -789,12 +801,90 @@
   $("theme").onchange = async () => { applyTheme($("theme").value); await setMeta("theme", { name: $("theme").value }); };
   applyTheme("win98");
   getMeta("theme").then((m) => { if (m && THEMES[m.name]) applyTheme(m.name); });
-  $("fab").onclick = () => { $("panel").classList.toggle("open"); refreshStatus(); refreshStats(); loadCorpus().catch(() => {}); $("term").focus(); };
+  const showPanel = () => { $("panel").classList.add("open"); refreshStatus(); refreshStats(); loadCorpus().catch(() => {}); $("term").focus(); };
+  $("fab").onclick = () => { if ($("panel").classList.contains("open")) $("panel").classList.remove("open"); else { showPanel(); firstTour(); } };
   $("close").onclick = () => $("panel").classList.remove("open");
   $("min").onclick = () => $("panel").classList.toggle("min");
   $("tf").onclick = () => { $("adv").hidden = !$("adv").hidden; $("tf").classList.toggle("on", !$("adv").hidden); };
-  $("tt").onclick = () => { $("tools").hidden = !$("tools").hidden; $("tt").classList.toggle("on", !$("tools").hidden); };
-  $("panel").addEventListener("keydown", (e) => { if (e.key === "Escape") $("panel").classList.remove("open"); });
+  const showTools = (on) => { $("tools").hidden = !on; $("tt").classList.toggle("on", on); };
+  $("tt").onclick = () => showTools($("tools").hidden);
+  $("panel").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (tourStep >= 0) endTour(); else $("panel").classList.remove("open"); });
+
+  // ---------- tutorial ----------
+  // Starts by itself the first time the panel is opened on a tenant, later from Tools > Show tutorial or the toolbar window.
+  // It only explains: it never starts a crawl or a search. The highlighted controls stay usable.
+  const sampleTag = (how, label) => `<span class="tag t-${how}">${label}</span>`;
+  const TOUR = [
+    { title: "Welcome to CPI Global Search", at: null, html: `<p>Find a value anywhere inside your iFlows: a user name, a host, a credential alias, a parameter or a line in a script.</p><p>Your data stays in this browser. The extension only reads from the tenant you have open.</p>` },
+    { title: "First, crawl this tenant", at: "crawl", tools: true, html: `<p>Under <b>Tools</b>, click <b>Crawl this tenant</b> to build the search index. You need this once before you can search.</p><p>The first crawl can take a few minutes on a large tenant. Later crawls only fetch what changed.</p>` },
+    { title: "Search for a value", at: "term", html: `<p>Type a value and press Enter. Upper and lower case do not matter.</p><p>Use <b>*</b> as a wildcard, for example <b>sftp*example</b>.</p>` },
+    { title: "Read the results", at: "out", html: `<p>A label shows where each match was found:</p><p>${sampleTag("typediniFlow", "typed in iFlow")}${sampleTag("parameter", "parameter")}${sampleTag("script", "script")}${sampleTag("security", "security")}</p><p>Click a result title to open the iFlow in Design.</p>` },
+    { title: "More to explore", at: "menu", html: `<p><b>Filters</b> narrows by adapter and direction. <b>ProcessDirect map</b> shows who provides and who calls each address.</p><p><b>Tools</b> has the Excel export, <b>Clear index</b> and this tutorial.</p>` },
+  ];
+  let tourStep = -1, tourSeen = false, toolsWereOpen = false;
+  const tourTarget = () => { const at = tourStep < 0 ? null : TOUR[tourStep].at; return at === "menu" ? shadow.querySelector(".menubar") : at && $(at); };
+  function placeTour() {
+    if (tourStep < 0) return;
+    const panel = $("panel"), box = panel.getBoundingClientRect(), card = $("tourcard"), ring = $("tourring"), t = tourTarget();
+    if (!box.width) return;
+    const W = panel.clientWidth, H = panel.clientHeight, ox = box.left + panel.clientLeft, oy = box.top + panel.clientTop;
+    const cw = card.offsetWidth, chh = card.offsetHeight, r = t && t.getBoundingClientRect();
+    const clamp = (v, max) => Math.max(8, Math.min(v, max - 8));
+    if (!r || !r.width) { // no control to point at: dim the panel and center the card
+      Object.assign(ring.style, { left: "50%", top: "50%", width: "0", height: "0", opacity: "0" });
+      Object.assign(card.style, { left: clamp((W - cw) / 2, W - cw) + "px", top: clamp((H - chh) / 2, H - chh) + "px" });
+      return;
+    }
+    const x = r.left - ox, y = r.top - oy;
+    Object.assign(ring.style, { left: x - 4 + "px", top: y - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px", opacity: "1" });
+    const below = y + r.height + 14, above = y - chh - 14;
+    const top = below + chh <= H - 8 ? below : above >= 8 ? above : y + r.height - chh - 14; // a tall target gets the card inside it
+    Object.assign(card.style, { left: clamp(x, W - cw) + "px", top: clamp(top, H - chh) + "px" });
+  }
+  function showStep(n) {
+    const s = TOUR[n];
+    tourStep = n;
+    showTools(!!s.tools || running || toolsWereOpen);
+    $("tourbox").hidden = false;
+    $("tourcount").textContent = `Step ${n + 1} of ${TOUR.length}`;
+    $("tourtitle").textContent = s.title;
+    $("tourtext").innerHTML = s.html;
+    $("tourback").disabled = n === 0;
+    $("tournext").textContent = n === TOUR.length - 1 ? "Finish" : "Next";
+    placeTour();
+    $("tournext").focus();
+  }
+  function startTour() { if (tourStep < 0) toolsWereOpen = !$("tools").hidden; $("panel").classList.remove("min"); showStep(0); }
+  const saveTourSeen = () => setMeta("tour", { seen: true }).catch(() => {});
+  async function endTour(finished) {
+    tourStep = -1; tourSeen = true;
+    $("tourbox").hidden = true;
+    showTools(running || toolsWereOpen);
+    $("term").focus();
+    saveTourSeen();
+    // after Finish, a tenant without an index gets the crawl button ready to click
+    if (finished === true && !running && !(await getMeta(`${TENANT}|lastCrawl`).catch(() => true)) && tourStep < 0) { showTools(true); $("crawl").focus(); }
+  }
+  async function firstTour() {
+    if (tourSeen || tourStep >= 0) return placeTour();
+    const m = await getMeta("tour").catch(() => null);
+    if (m && m.seen) tourSeen = true;
+    else if (tourStep < 0 && $("panel").classList.contains("open")) startTour();
+  }
+  $("tour").onclick = startTour;
+  $("tourskip").onclick = () => endTour();
+  $("tourback").onclick = () => showStep(Math.max(0, tourStep - 1));
+  $("tournext").onclick = () => (tourStep === TOUR.length - 1 ? endTour(true) : showStep(tourStep + 1));
+  const tourResize = new ResizeObserver(placeTour); // the log, chips and theme change the layout below the card
+  ["panel", "out", "tools", "tourcard"].forEach((id) => tourResize.observe($(id)));
+
+  // Toolbar window: is the extension on this page, open the panel, show the tutorial.
+  const ext = globalThis.chrome && chrome.runtime;
+  if (ext && ext.onMessage) ext.onMessage.addListener((m, sender, reply) => {
+    if (!m || !m.cpisx || sender.id !== ext.id) return;
+    if (m.cpisx === "open" || m.cpisx === "tour") { $("panel").classList.remove("min"); showPanel(); if (m.cpisx === "tour") startTour(); else firstTour(); }
+    reply({ ok: true });
+  });
   let running = false;
   const exclusive = (fn) => async () => {
     if (running) return;
@@ -815,7 +905,7 @@
   };
   $("stop").onclick = () => { stopFlag = true; };
   $("clear").onclick = async () => {
-    if (confirm("Delete the local index for this tenant?")) { await clearAll(); await setMeta("theme", { name: $("theme").value }); await setMeta("tier", { value: tierSetting }); pairCache = null; statsCache = null; corpus = null; $("out").innerHTML = `<div class="empty"><b>Index cleared.</b><br>Open Tools and crawl this tenant.</div>`; $("facets").innerHTML = ""; refreshStatus(); refreshStats(); }
+    if (confirm("Delete the local index for this tenant?")) { await clearAll(); await setMeta("theme", { name: $("theme").value }); await setMeta("tier", { value: tierSetting }); if (tourSeen) await saveTourSeen(); pairCache = null; statsCache = null; corpus = null; $("out").innerHTML = `<div class="empty"><b>Index cleared.</b><br>Open Tools and crawl this tenant.</div>`; $("facets").innerHTML = ""; refreshStatus(); refreshStats(); }
   };
   $("crawl").onclick = exclusive(crawl);
   // ---------- catalog export (.xlsx) ----------

@@ -27,11 +27,16 @@ SAP's search finds artifacts by name. CPI Global Search finds a value anywhere i
 ## Install
 
 - **Firefox:** (store link will be added after approval)
-- **Chrome and Edge:** not available yet.
+- **Edge:** [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/cpi-global-search/ggkkicelfehbbffbmoldlbhkkjhinjem)
+- **Chrome:** not available yet.
 
 After installing, **reload your Integration Suite tab**. A button "CPI Search" appears at the bottom right of the page. If it does not, open the add-on's permissions in your browser and allow access to the site.
 
 ## Quick start
+
+A short tutorial starts the first time you open the panel. You can skip it, and open it again with **Tools > Show tutorial** or from the extension's icon in the browser toolbar.
+
+![Tutorial](docs/screenshots/08-tutorial.png)
 
 1. Open your Integration Suite tenant (Design).
 2. Click **CPI Search**, then **Tools > Crawl this tenant**. The first crawl reads every package and can take a few minutes on a large tenant. Later crawls only fetch what changed.
