@@ -13,20 +13,25 @@ SAP's search finds artifacts by name. CPI Global Search finds a value anywhere i
 - **Channels as data**: adapter, direction and settings, with externalized `{{parameters}}` replaced by their values. Filters for adapter, sender or receiver, and "hardcoded only" (values typed straight into an iFlow instead of a parameter).
 - **Credential lookup**: search a user name and also find the iFlows that use it through a credential alias ("via credential alias").
 - **ProcessDirect map**: who provides and who calls each address, with problems flagged (no provider, several providers, dynamic address).
+- **B2B Flow**: see each live partner flow from Trading Partner Management as a diagram, from partner to receiver iFlow, with the latest messages. Click a message to see where it ran and where it failed. An optional switch adds agreement details.
 - **Security material overview**: user credentials, OAuth2 credentials, secure parameters and keystore entries with expiry dates. Names and metadata only. Secrets are never read, because the tenant does not return them.
 - **Open in Design**: click a result title to open the iFlow.
 - **Excel export** of packages and iFlows (one file per tenant, with deployment status when the tenant provides its runtime list).
+- **Resizable window**: move it by the title bar, drag the edges or maximize it.
 - **Four themes**: Windows 98, Classic blue, Green phosphor, Amber CRT.
 - **Fast**: the first crawl builds an index in your browser, later crawls only fetch what changed, and searches run in memory.
 
+![B2B Flow with a failed message](docs/screenshots/10-b2b-failed.png)
+
 | | |
 |---|---|
+| ![B2B Flow](docs/screenshots/09-b2b-flow.png) | ![B2B flow list](docs/screenshots/11-b2b-list.png) |
 | ![Filters](docs/screenshots/02-filters.png) | ![ProcessDirect map](docs/screenshots/03-processdirect-map.png) |
 | ![Tools](docs/screenshots/04-tools-export.png) | ![Green phosphor](docs/screenshots/06-theme-green-phosphor.png) |
 
 ## Install
 
-- **Firefox:** (store link will be added after approval)
+- **Firefox:** [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/cpi-global-search/)
 - **Edge:** [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/cpi-global-search/ggkkicelfehbbffbmoldlbhkkjhinjem)
 - **Chrome:** not available yet.
 
@@ -60,6 +65,8 @@ The extension runs on `*.hana.ondemand.com` (and the China equivalent) pages who
 
 - It shows the **design** version of artifacts, not necessarily what is deployed.
 - It uses the tenant's internal web API (the one the Integration Suite UI itself uses). SAP can change it without notice.
+- B2B Flow uses SAP's published APIs (Partner Directory and message logs). Its **Agreement details** switch is off by default, because it reads Trading Partner Management pages that are not a published API.
+- B2B Flow finds messages through a partner's own custom iFlow, for the last 30 days. Without one, no messages are shown.
 - Some information comes from endpoints that not every tenant offers (security material list, runtime status). When one is missing, that part is skipped and the log says so.
 - The index is per browser and per tenant.
 

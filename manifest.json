@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CPI Global Search",
-  "version": "0.9.3",
+  "version": "1.0.0",
   "description": "Search every iFlow, parameter, script and credential alias of your SAP Integration Suite tenant in one place. Everything stays in your browser.",
   "browser_specific_settings": {
     "gecko": {
@@ -39,6 +39,8 @@
         "lib/jszip.min.js",
         "parse.js",
         "xlsx.js",
+        "win.js",
+        "b2b.js",
         "content.js"
       ],
       "run_at": "document_idle"

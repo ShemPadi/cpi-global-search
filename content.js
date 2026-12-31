@@ -12,7 +12,7 @@
  * Search:  case-insensitive substring over all stored text
  * Channels: one doc per iFlow channel, {{parameters}} resolved, adapter + direction filterable
  * Alias:   security material (names/users only) links a username to channels that use its alias.
- *          Not every tenant offers these endpoints: "Probe API" shows which ones answer.
+ *          Not every tenant offers these endpoints: Missing ones are skipped with a note in the log.
  * All tenant requests are GET. Shows the DESIGN version, not what is deployed.
  */
 (() => {
@@ -69,7 +69,7 @@
     await tx("meta", "readwrite", (s) => s.clear());
   };
 
-  // ---------- API helpers (session-based workspace API, confirmed by probe) ----------
+  // ---------- API helpers (session-based workspace API) ----------
   const WS = location.origin + "/api/1.0/workspace/";
   const tfetch = (url, opts = {}, ms = 60000) => {
     const ac = new AbortController();
@@ -183,10 +183,6 @@
     await replaceDocs(`${TENANT}|catalog|pkgmeta`, pkgDocs, null);
     await replaceDocs(`${TENANT}|catalog|artmeta`, artDocs, null);
     log(`catalog data: ${pkgDocs.length} packages, ${artDocs.length} iFlows`);
-    const tally = (items, f) => { const o = {}; items.forEach((x) => { const k = f(x); o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
-    const who = (u) => (!u ? "empty" : P.isPerson(u) ? "person" : "technical");
-    log(`catalog diag: package createdBy ${tally(packages, (p) => who(p.createdBy))}; vendor ${tally(packages, (p) => String(p.vendor || "-"))}; partnerContent ${tally(packages, (p) => String(p.partnerContent))}`);
-    log(`catalog diag: iFlow createdBy ${tally(catArts, (a) => who(a.createdBy))}; resourceState ${tally(catArts, (a) => a.resourceState || "-")}`);
   }
   // Runtime status per iFlow from the documented Integration Content API (IntegrationRuntimeArtifacts). Optional: skipped with a warning when missing.
   async function crawlRuntime(log) {
@@ -214,16 +210,17 @@
     const allPkgs = new Set(packages.map((p) => p.technicalName));
     const kindOf = (art) => (art.type === "IFlow" ? "iflow" : "valuemapping");
     const keyOf = (pkg, art) => `${TENANT}|${kindOf(art)}|${pkg.technicalName}|${art.tooltip}`;
+    // Every package is crawled. SAP can refuse the content of a read-only or configure-only package: that is noted, not counted as a failure.
+    const refused = (p, e) => /config|read_only/i.test(String(p.privilegeState)) && /^HTTP 4(?!08|29)\d\d /.test(e.message);
+    const closed = new Set();
     const states = {};
     packages.forEach((p) => { const k = String(p.privilegeState); states[k] = (states[k] || 0) + 1; });
     log(`privilegeState values: ${JSON.stringify(states)}`);
-    const skipCo = $("skipco").checked;
     const fv = $("pkgfilter").value.trim();
     let re = null;
     try { re = fv ? new RegExp(fv, "i") : null; } catch (e) { log("ERROR bad regex: " + e.message); return; }
-    if (skipCo) packages = packages.filter((p) => !/config|read_only/i.test(String(p.privilegeState)));
     if (re) packages = packages.filter((p) => re.test(p.technicalName) || re.test(p.title || ""));
-    log(`Packages after filters (skip configure-only=${skipCo}, filter="${fv}"): ${packages.length}`);
+    log(`Packages after filters (filter="${fv}"): ${packages.length}`);
 
     await crawlSecurity(log);
     await crawlRuntime(log);
@@ -239,12 +236,12 @@
         listedPkgs.add(p.technicalName);
         arts.filter((a) => a.type === "IFlow" || a.type === "ValueMapping").forEach((a) => jobs.push({ pkg: p, art: a }));
         arts.filter((a) => a.type === "IFlow").forEach((a) => catArts.push({ pkg: p.technicalName, id: a.tooltip, name: a.name || "", createdBy: a.createdBy || "", modifiedBy: a.modifiedBy || "", resourceState: String(a.resourceState == null ? "" : a.resourceState) }));
-      } catch (e) { if (e.session) stopFlag = true; log(`WARN ${p.technicalName}: ${e.message}`); }
+      } catch (e) { if (e.session) stopFlag = true; else if (refused(p, e)) closed.add(p.technicalName); log(`WARN ${p.technicalName}: ${e.message}`); }
       listed++;
       if (listed % 10 === 0 || listed === packages.length) log(`listed ${listed}/${packages.length} packages, ${jobs.length} artifacts so far`);
     });
     log(`iFlows + value mappings to check: ${jobs.length} (setup and listing took ${secs(t0)}s)`);
-    await writeCatalog(log, packages, catArts, listedPkgs, !!re);
+    await writeCatalog(log, packages.filter((p) => !closed.has(p.technicalName)), catArts, listedPkgs, !!re);
     const tDl = performance.now();
 
     // Drop artifacts that are gone from the tenant. Only judge packages listed successfully, or gone altogether.
@@ -257,7 +254,7 @@
     }
     if (removed) log(`removed ${removed} artifact(s) that no longer exist`);
 
-    let channels = 0, done = 0, skipped = 0, failed = 0, finished = 0, consecutive = 0;
+    let channels = 0, done = 0, skipped = 0, failed = 0, finished = 0, consecutive = 0, unreadable = 0;
     const tick = () => { finished++; if (finished % 10 === 0 || finished === jobs.length) log(`progress ${finished}/${jobs.length} (new ${done}, unchanged ${skipped}, failed ${failed})`); };
     await pool(jobs, async ({ pkg, art }) => {
       const kind = kindOf(art);
@@ -301,39 +298,17 @@
         done++; consecutive = 0;
       } catch (e) {
         if (e.session) stopFlag = true;
+        else if (refused(pkg, e)) { unreadable++; closed.add(pkg.technicalName); return tick(); }
         failed++; log(`FAIL ${art.tooltip}: ${e.message}`);
         if (++consecutive >= 15 && !stopFlag) { stopFlag = true; log("ABORT: 15 artifacts failed in a row. Session expired or network down? Reload the page, log in, crawl again (unchanged artifacts are skipped)."); }
       }
       tick();
     });
 
+    if (closed.size) log(`not readable: ${closed.size} read-only package(s), ${unreadable} artifact(s), refused by the tenant`);
     if (!stopFlag) await setMeta(`${TENANT}|lastCrawl`, { at: new Date().toISOString(), secs: secs(t0), nNew: done, nSame: skipped, nFail: failed });
     log(`DONE. channels ${channels}, new ${done}, unchanged ${skipped}, failed ${failed}${stopFlag ? " (stopped early)" : ""}`);
     log(`TIMING total ${secs(t0)}s, artifact phase ${secs(tDl)}s${done ? `, ${Math.round(((performance.now() - tDl) / done))} ms per new artifact` : ""}`);
-  }
-
-  // ---------- probe: checks which endpoints this tenant offers. Logs status and field NAMES only, never values. ----------
-  async function probe(log) {
-    const urls = [ODATA + "IntegrationRuntimeArtifacts?$top=2&$format=json", location.origin + "/Operations/com.sap.it.op.tmn.commands.dashboard.webui.IntegrationComponentsListCommand?artifactKinds=INTEGRATION_FLOW", ODATA + "UserCredentials", ODATA + "OAuth2ClientCredentials", ODATA + "KeystoreEntries", SECLIST, ODATA + "IntegrationPackages?$top=1",
-      location.origin + "/odata/1.0/workspace.svc/ContentEntities.ContentPackages?$top=1&$expand=Artifacts&$format=json"];
-    for (const url of urls) {
-      const path = url.replace(location.origin, "");
-      try {
-        const r = await tfetch(url, { headers: { Accept: "application/json" } });
-        const t = await r.text();
-        let info = `not JSON (${r.headers.get("content-type") || "no type"})`;
-        try {
-          const j = JSON.parse(t);
-          const rows = (j.d && j.d.results) || j.artifactInformations || j.d || j;
-          const list = Array.isArray(rows) ? rows : [rows];
-          info = `${list.length} row(s), fields: ${[...new Set(list.flatMap((x) => Object.keys(x || {})))].join(", ")}`;
-          const tags = new Set(list.flatMap((x) => (Array.isArray(x && x.tags) ? x.tags.map((g) => g.name) : [])));
-          if (tags.size) info += ` | tag names: ${[...tags].join(", ")}`;
-        } catch (e) {}
-        log(`${r.status} ${path}\n    ${info}`);
-      } catch (e) { log(`ERROR ${path}: ${e.message}`); }
-    }
-    log("probe done");
   }
 
   // ---------- search ----------
@@ -450,7 +425,8 @@
       .drawer.cols { grid-template-columns: 1fr 1fr 1fr auto; align-items: end; }
       .drawer label { display: flex; flex-direction: column; gap: 3px; }
       .drawer label.check { flex-direction: row; align-items: center; gap: 6px; }
-      .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+      .btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      #tools .btns label.check { padding: 0 0 0 8px; }
       #log { display: none; overflow: auto; user-select: text; white-space: pre-wrap; max-height: 200px; }
       #facets { display: flex; flex-direction: column; }
       .facet { display: flex; flex-wrap: wrap; align-items: center; }
@@ -724,6 +700,7 @@
         <input id="term" placeholder="a user, host, bucket, alias, parameter or script text   (* = wildcard)" autocomplete="off" spellcheck="false" />
         <button class="btn primary" id="go">Search</button>
         <button class="btn" id="pairs" title="Who provides and who consumes each ProcessDirect address">ProcessDirect map</button>
+        <button class="btn" id="b2b" title="B2B flows from partner to receiver iFlow">B2B Flow</button>
       </div>
       <div id="bar"><i></i></div>
       <div class="drawer cols" id="adv" hidden>
@@ -733,12 +710,9 @@
         <label class="check"><input id="hard" type="checkbox" /> Hardcoded only</label>
       </div>
       <div class="drawer" id="tools" hidden>
-        <div class="drawer cols" style="margin:0;padding:0;border:0;box-shadow:none;grid-template-columns:1fr auto">
-          <label>Package filter (regex)<input id="pkgfilter" placeholder="e.g. Finance|HR" /></label>
-          <label class="check"><input id="skipco" type="checkbox" checked /> Skip configure-only packages</label>
-        </div>
-        <div class="btns"><button class="btn sm primary" id="crawl">Crawl this tenant</button><button class="btn sm" id="stop">Stop</button><button class="btn sm" id="probe">Probe API</button><button class="btn sm" id="copy">Copy summary</button><button class="btn sm" id="save">Save full log</button><button class="btn sm" id="clear">Clear index</button><button class="btn sm" id="tour">Show tutorial</button></div>
-        <div class="btns"><button class="btn sm primary" id="exportx" title="Download the packages and iFlows of this tenant as an Excel file (Packages and iFlows sheets)">Export packages and iFlows (.xlsx)</button><label class="check"><input id="onlyperson" type="checkbox" /> Only packages created by a person</label><label>Tier <select id="tier"><option value="">Auto</option><option>DEV</option><option>QAS</option><option>UAT</option><option>PROD</option></select></label></div>
+        <label>Package filter (regex)<input id="pkgfilter" placeholder="e.g. Finance|HR" /></label>
+        <div class="btns"><button class="btn sm primary" id="crawl">Crawl this tenant</button><button class="btn sm" id="stop">Stop</button><button class="btn sm" id="copy">Copy summary</button><button class="btn sm" id="save">Save full log</button><button class="btn sm" id="clear">Clear index</button><button class="btn sm" id="tour">Show tutorial</button></div>
+        <div class="btns"><button class="btn sm primary" id="exportx" title="Download the packages and iFlows of this tenant as an Excel file (Packages and iFlows sheets)">Export packages and iFlows (.xlsx)</button><label class="check"><input id="onlyperson" type="checkbox" /> Only packages created by a person</label><label class="check">Tier <select id="tier"><option value="">Auto</option><option>DEV</option><option>QAS</option><option>UAT</option><option>PROD</option></select></label></div>
         <div id="log"></div>
       </div>
       <div id="facets"></div>
@@ -819,6 +793,7 @@
     { title: "First, crawl this tenant", at: "crawl", tools: true, html: `<p>Under <b>Tools</b>, click <b>Crawl this tenant</b> to build the search index. You need this once before you can search.</p><p>The first crawl can take a few minutes on a large tenant. Later crawls only fetch what changed.</p>` },
     { title: "Search for a value", at: "term", html: `<p>Type a value and press Enter. Upper and lower case do not matter.</p><p>Use <b>*</b> as a wildcard, for example <b>sftp*example</b>.</p>` },
     { title: "Read the results", at: "out", html: `<p>A label shows where each match was found:</p><p>${sampleTag("typediniFlow", "typed in iFlow")}${sampleTag("parameter", "parameter")}${sampleTag("script", "script")}${sampleTag("security", "security")}</p><p>Click a result title to open the iFlow in Design.</p>` },
+    { title: "Follow a B2B partner", at: "b2b", html: `<p><b>B2B Flow</b> shows a partner's route as a diagram, from partner to receiver iFlow.</p><p>Click a message to see where it ran, and an <b>X</b> where it failed. This needs Trading Partner Management on your tenant.</p>` },
     { title: "More to explore", at: "menu", html: `<p><b>Filters</b> narrows by adapter and direction. <b>ProcessDirect map</b> shows who provides and who calls each address.</p><p><b>Tools</b> has the Excel export, <b>Clear index</b> and this tutorial.</p>` },
   ];
   let tourStep = -1, tourSeen = false, toolsWereOpen = false;
@@ -888,14 +863,13 @@
   let running = false;
   const exclusive = (fn) => async () => {
     if (running) return;
-    running = true; $("crawl").disabled = $("probe").disabled = true;
+    running = true; $("crawl").disabled = true;
     logEl.textContent = ""; lines.length = 0; setProgress(0);
     try { await fn(log); } catch (e) { log("ERROR " + e.message); }
     pairCache = null; statsCache = null; corpus = null;
-    running = false; $("crawl").disabled = $("probe").disabled = false;
+    running = false; $("crawl").disabled = false;
     setProgress(null); refreshStatus(); refreshStats();
   };
-  $("probe").onclick = exclusive(probe);
   $("copy").onclick = async () => { const ok = await copyText(summary()); $("status").textContent = ok ? "Summary copied" : "Copy blocked, use Save full log"; };
   $("save").onclick = () => {
     const a = document.createElement("a");
@@ -1068,6 +1042,8 @@
   };
   $("go").onclick = run;
   $("pairs").onclick = renderPairs;
+  CPIWIN.mount({ shadow, $, getMeta, setMeta });
+  CPIB2B.mount({ root, shadow, $, esc, getMeta, setMeta, getJson, loadCorpus, keyedValue: P.keyedValue, refLink, copyText, TENANT });
   $("term").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
   $("adapter").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
 })();
