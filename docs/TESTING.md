@@ -25,6 +25,8 @@ Install the extension, reload the tenant tab, then:
 | 9 | Tools > Tier, pick a tier, export again | The chosen tier column is filled |
 | 10 | Tools > Clear index, then search | "The index is empty" message |
 | 11 | Tools > Show tutorial, step through it, then try Skip | Each step points at the right control, and it does not come back by itself |
+| 12 | On a tenant with Trading Partner Management: B2B Flow > Read B2B flows, open a flow, click a message | The diagram shows the route, with an X on a failed step |
+| 13 | Drag the title bar and the edges, then maximize | The window moves and resizes, and keeps its size after a reload |
 
 ## What to report
 Browser and version, the extension version, the full log (Tools > Save full log), which checklist step failed, and whether the tenant is trial or productive. Do not send the log if it contains names you do not want to share.
