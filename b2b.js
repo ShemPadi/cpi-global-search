@@ -391,7 +391,7 @@ globalThis.CPIB2B = (() => {
       const links = (rs) => rs.map(refLink).join(", "), line = (k, v) => (v ? `<div>${k}: ${esc(v)}</div>` : ""), ent = entryRef(m), z = ent ? 1 : 0;
       return [
         ...(ent ? [{ k: "ent", col: 1, row: 1, st: "ok", name: "Entry iFlow", sub: ent.name, d: `<div>iFlow: ${ent.kind ? refLink(ent) : esc(ent.name)}</div><div>Learned from real messages: it ran before Step 1.</div>` }] : []),
-        { k: "agr", col: 0, row: 0, st: m.agr.st, name: "Agreement", sub: m.agr.sub, d: line("Name", f.agreement) + line("Transaction", f.transaction) + line("Version", f.tag || f.version) + line("SAP update status", f.updateStatus) + agrLink(f) + (m.agr.sub === "Status not loaded" ? "<div>To load the status, open Agreements in Trading Partner Management, then any one agreement, and press Refresh.</div>" : "") },
+        { k: "agr", col: 0, row: 0, st: m.agr.st, name: "Agreement", sub: m.agr.sub, d: line("Name", f.agreement) + line("Transaction", f.transaction) + line("Version", f.tag || f.version) + line("SAP update status", f.updateStatus) + agrLink(f) + (m.agr.sub === "Status not loaded" ? "<div>To load the status, open Agreements in Trading Partner Management, then any one agreement and its B2B Scenarios tab. Come back without reloading the page and press Refresh.</div>" : "") },
         { k: "map", col: 0, row: 1, st: m.map.st, name: m.map.name, sub: m.map.sub, d: (f.custom.length ? `<div>iFlow: ${links(f.custom.map((c) => c.ref))}</div>` : "") + ((f.mentions || []).length ? `<div>Also named in this flow's settings, role not confirmed: ${links(f.mentions.map((c) => c.ref))}</div>` : "") + line("Mapping option", s.option) + line("MAG", s.mag) + line("Mapping type", f.mapType) + line("Mapping address", f.mapAddress) + line("Mapping setting", f.mapping) + (m.map.st === "missing" && f.noAddress ? `<div>The agreement uses a custom integration flow, but has no address for it. The ${f.noAddress} other flows with a custom iFlow do have one.</div>` : "") + (m.map.st === "unknown" ? "<div>No iFlow or mapping could be confirmed, so none is shown.</div>" : "") },
         { k: "pd", col: 0, row: 2, st: m.pd.st, name: "Partner Directory", sub: m.pd.sub, d: f.pid ? line("Entry", f.pid) + line("Status", f.status) : "<div>Entries appear once the agreement is activated.</div>" },
         { k: "src", col: 1, row: 0, st: "info", name: s.sndSystem || f.sndSystem || f.sndName || "Sender", sub: f.sndName || (m.inbound ? m.partner : "Your company"), d: line("Sender", f.sndName) + line("Sender ID", f.sndId) + line("System", s.sndSystem || f.sndSystem) },
@@ -431,23 +431,25 @@ globalThis.CPIB2B = (() => {
       if (!data) { view = null; return put("B2B Flow", `<p><b>See each B2B flow from partner to receiver iFlow.</b></p><p>This reads your live flows from the Partner Directory. It only reads, and everything stays in this browser.</p>${ix.ready ? "" : "<p>Tip: crawl this tenant first (Tools), so the iFlows can be matched.</p>"}<button class="btn primary" data-a="refresh">Read B2B flows</button>`); }
       models = data.flows.map((f) => model(f, ix, data.tpm)).sort((a, b) => a.partner.localeCompare(b.partner) || a.message.localeCompare(b.message));
       const { list, fuzzy } = filterFlows(models, q);
-      const notes = [...(ix.ready ? [] : ["The iFlow index is empty. Crawl this tenant to match iFlows."]), ...(ix.ready && !ix.steps.s2.refs.length ? ["SAP's TPM iFlows are not in the index. Under Tools, click Crawl this tenant."] : []), ...(pub || (data.tpm && data.txs) ? [] : [data.tpm ? "One step left: open any one agreement in Trading Partner Management, then come back without reloading the page and press Refresh." : "Agreement details are not loaded yet. In Trading Partner Management, open Agreements, then open any one agreement. Come back without reloading the page and press Refresh."]), ...data.warn];
+      notes = [...(ix.ready ? [] : ["The iFlow index is empty. Crawl this tenant to match iFlows."]), ...(ix.ready && !ix.steps.s2.refs.length ? ["SAP's TPM iFlows are not in the index. Under Tools, click Crawl this tenant."] : []), ...(pub || (data.tpm && data.txs) ? [] : [data.tpm ? "One step left: open any one agreement in Trading Partner Management and its B2B Scenarios tab, then come back without reloading the page and press Refresh." : "Agreement details are not loaded yet. In Trading Partner Management, open Agreements, then any one agreement and its B2B Scenarios tab. Come back without reloading the page and press Refresh."]), ...data.warn];
       const showList = () => {
         cur = null; view = showList;
         const live = list.filter((m) => m.live).length;
         put(!models.length ? "No B2B flows found" : q ? `${list.length} of ${models.length} B2B flows match "${q}"${fuzzy && list.length ? " (closest spelling)" : ""}` : `${models.length} B2B flows, ${live} live`,
-          bar(q ? '<button class="btn sm" data-a="all">Show all</button>' : "") + `<div class="bf-s">Read ${ago(data.at)}</div>` + notes.map((x) => `<div class="bf-w">${esc(x)}</div>`).join("") +
+          bar(q ? '<button class="btn sm" data-a="all">Show all</button>' : "") + `<div class="bf-s">Read ${ago(data.at)}</div>` + noteBox() +
           (list.length ? `<table><thead><tr><th>Partner</th><th>Agreement</th><th>Message</th><th>Receiver</th><th>Status</th></tr></thead><tbody>${list.map((m) => `<tr><td>${esc(m.partner)}</td><td><button class="bf-l" data-f="${models.indexOf(m)}">${esc(m.f.agreement || "(no name)")}</button></td><td>${esc(m.message || "?")}${m.f.direction ? `<div class="bf-s">${esc(m.f.direction.toLowerCase())}</div>` : ""}</td><td>${esc(m.recv.length ? m.recv.map((r) => r.name).join(", ") : m.rec.name)}</td><td>${tag(...m.state)}</td></tr>`).join("")}</tbody></table>` : `<p>${models.length ? "Try a partner, message type, agreement or iFlow name." : "The Partner Directory has no activated agreements that you can read."}</p>`));
       };
       back = showList;
       if (q && list.length === 1) show(list[0]); else showList();
       $("timing").textContent = `B2B ${Math.round(performance.now() - t0)} ms`;
     }
-    let back = null;
+    // What is still missing or could not be read. Shown on the list and on each flow.
+    let back = null, notes = [];
+    const noteBox = () => notes.map((x) => `<div class="bf-w">${esc(x)}</div>`).join("");
     function show(m, keep) {
       cur = m; view = () => show(m, picked); drawn = $("out").clientWidth;
       const wide = size(), ns = nodesOf(m), bad = ns.filter((n) => n.st === "missing" || n.st === "warn"), open = ns.filter((n) => n.st === "unknown"), tell = bad.length ? bad : open;
-      put(`${m.partner}: ${m.message || "B2B flow"}`, bar('<button class="btn sm" data-a="back">Back to list</button>') + `<div class="bf-h"><b>${esc(m.f.agreement)}</b>${tag(...m.state)}</div>` +
+      put(`${m.partner}: ${m.message || "B2B flow"}`, bar('<button class="btn sm" data-a="back">Back to list</button>') + noteBox() + `<div class="bf-h"><b>${esc(m.f.agreement)}</b>${tag(...m.state)}</div>` +
         `<div class="bf-c">${tell.length ? `${bad.length ? "To check" : "Not confirmed"}: ${tell.map((n) => `<button class="bf-l" data-k="${n.k}">${esc(n.name)}</button> (${esc(n.sub)})`).join(", ")}` : m.live ? "Every part of this flow was found." : ""}</div>` +
         `<div class="bf-g${wide ? " wide" : ""}"><div class="bf-gr"></div><div class="bf-side"><div class="bf-d" aria-live="polite"></div><div class="bf-m" aria-live="polite"></div></div></div>`);
       drawGraph(); pick(keep || ""); loadMessages(m).catch(() => {});
